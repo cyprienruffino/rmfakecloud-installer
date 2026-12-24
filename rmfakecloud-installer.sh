@@ -231,11 +231,24 @@ status() {
         "$(json "$(systemctl is-active $SERVICE 2>/dev/null)")" "$(json "$url")" "$signedIn"
 }
 
+# Waits for AppLoad apps to close (this one closes itself once it has
+# started the switch), before anything changes: xochitl can crash when it
+# stops with an app's backend running, and its crash reboots the tablet,
+# in the middle of the switch
+wait_for_apps() {
+    for _ in $(seq 1 20); do
+        pidof entry >/dev/null || { sleep 2; return 0; }
+        sleep 1
+    done
+    die "an AppLoad app is still open: close it, and switch again"
+}
+
 check_tablet
 case ${1:-} in
     status) status ;;
     on)
         [ -f "$CONFIG" ] || die "no config at $CONFIG: enable remarkable.rmfakecloud in reNix"
+        wait_for_apps
         certificates
         log "Setting up the proxy, /etc/hosts and the CA"
         system on
@@ -244,6 +257,7 @@ case ${1:-} in
         log "rmfakecloud is set up"
         ;;
     off)
+        wait_for_apps
         systemctl disable --now $SERVICE >/dev/null 2>&1 || true
         log "Removing the proxy, /etc/hosts entries and the CA"
         system off

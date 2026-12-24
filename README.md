@@ -40,7 +40,7 @@ what is set up. Every button asks for a second tap to confirm.
   xochitl.
 - **Restart the proxy**, after a change to its config.
 
-Restarting xochitl closes open documents. Your documents stay on the
+Switching closes the app and open documents. Your documents stay on the
 tablet, and upload to the cloud you switch to.
 
 Each cloud's sign-in and sync state are set aside while you use the other.

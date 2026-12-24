@@ -13,6 +13,7 @@ Rectangle {
     readonly property int msgState: 100
     readonly property int msgError: 101
     readonly property int msgLog: 102
+    readonly property int msgSwitching: 103
 
     // The script's status: {cloud, installed (all|some|none), proxy, url, signedIn}
     property var setup: null
@@ -42,6 +43,11 @@ Rectangle {
                 root.switching = false
             } else if (type === root.msgLog) {
                 root.lastLog = contents
+            } else if (type === root.msgSwitching) {
+                // The switch restarts xochitl once this app is closed:
+                // xochitl can crash when it stops with an app open, and
+                // its crash reboots the tablet
+                backend.terminate()
             }
         }
     }
@@ -136,7 +142,7 @@ Rectangle {
             font.pixelSize: 26
             color: "#555555"
             text: root.switching ? "Switching: xochitl restarts in a moment, and this app closes."
-                : root.confirming !== "" ? "Switching closes open documents and restarts xochitl. "
+                : root.confirming !== "" ? "Switching closes this app and open documents, and restarts xochitl. "
                     + "Your documents stay on the tablet and upload to the other cloud. "
                     + "The cloud you leave keeps its copies, and your sign-in to it is kept for when you switch back."
                 : ""

@@ -24,6 +24,7 @@ constexpr int MSG_RESTART = 3; // restart the proxy
 constexpr int MSG_STATE = 100; // backend -> frontend: the script's status JSON
 constexpr int MSG_ERROR = 101; // what went wrong
 constexpr int MSG_LOG = 102;   // the last switch's log
+constexpr int MSG_SWITCHING = 103; // the switch has started: close the app
 
 const std::string LOG = "/home/root/.local/state/rmfakecloud-installer/last-switch.log";
 
@@ -115,6 +116,8 @@ int main(int argc, char *argv[])
                                            &status);
             if (status != 0) {
                 appload.send(MSG_ERROR, output);
+            } else {
+                appload.send(MSG_SWITCHING, "");
             }
             break;
         }
