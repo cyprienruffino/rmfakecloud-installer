@@ -41,7 +41,14 @@ what is set up. Every button asks for a second tap to confirm.
 - **Restart the proxy**, after a change to its config.
 
 Switching closes the app and open documents. Your documents stay on the
-tablet, and upload to the cloud you switch to.
+tablet. Documents new since you last used the cloud you switch to upload to
+it. Documents you edited meanwhile only upload the next time you edit them:
+xochitl's sync only sees a change when it's made. A stroke added and erased
+is enough.
+
+If a switch is interrupted (the tablet restarting halfway, say), the saved
+sign-in of the cloud you switch back to may no longer be accepted. Sign in
+again from Settings, under Account: your documents stay on the tablet.
 
 Each cloud's sign-in and sync state are set aside while you use the other.
 Switching back doesn't need a new sign-in, and neither cloud sees the
