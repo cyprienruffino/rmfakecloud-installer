@@ -1,13 +1,61 @@
 # rmfakecloud installer
 
 Switch a reMarkable Paper Pro or Paper Pro Move between reMarkable's cloud
-and your own [rmfakecloud](https://github.com/ddvk/rmfakecloud) server, from
-the tablet. An [AppLoad](https://github.com/asivery/rm-appload) app, for
-[reNix](https://github.com/cyprienruffino/reNix).
+and your own [rmfakecloud](https://github.com/ddvk/rmfakecloud) server,
+from the tablet.
 
-## Installing
+## Features
 
-With reNix, in your tablet's configuration:
+- **One tap** to switch to your server, and one to switch back.
+- **Both clouds keep their sign-in and sync state**: switching back needs no
+  new sign-in, and neither cloud sees the other's changes as deletions.
+- **After an OS update**, which undoes the switch, the app offers to set it
+  up again.
+- **Over SSH** too, for when the tablet's screen isn't an option.
+
+**It changes the system partition** when you switch: it installs
+[rmfakecloud-proxy](https://github.com/ddvk/rmfakecloud-proxy) as a
+service, points reMarkable's cloud addresses at it in `/etc/hosts`, and
+adds a certificate authority, generated on the tablet, to the trusted ones.
+Switching back removes all three.
+
+## Install
+
+You need a tablet in developer mode, with
+[xovi](https://github.com/asivery/xovi) and
+[AppLoad](https://github.com/asivery/rm-appload). The easiest way to get
+them is [Vellum](https://github.com/vellum-dev/vellum-cli):
+`vellum add appload`.
+
+Then, from a PC, with the tablet connected over USB (or use its Wi-Fi
+address instead of `10.11.99.1`):
+
+```sh
+curl -L https://github.com/cyprienruffino/rmfakecloud-installer/releases/latest/download/rmfakecloud-installer-aarch64.tar.gz | ssh root@10.11.99.1 'tar -xzf - -C /home/root/xovi/exthome/appload/'
+```
+
+Then give it your server's address (its `STORAGE_URL`), in the proxy's
+config:
+
+```sh
+ssh root@10.11.99.1 'mkdir -p /home/root/.config/rmfakecloud-installer && cat > /home/root/.config/rmfakecloud-installer/proxy.yaml' <<EOF
+upstream: https://rmfakecloud.example.com
+addr: 127.0.0.1:443
+cert: /home/root/.local/state/rmfakecloud-installer/proxy.bundle.crt
+key: /home/root/.local/state/rmfakecloud-installer/proxy.key
+EOF
+```
+
+and tap **Reload** in AppLoad's menu. SSH asks for the tablet's password,
+shown in Settings, on the *Copyrights and licenses* page.
+
+- **Update**: run the same command, with the app closed.
+- **Uninstall**: switch back to reMarkable's cloud in the app first, then `ssh root@10.11.99.1 rm -r /home/root/xovi/exthome/appload/rmfakecloud-installer`.
+
+### With reNix
+
+If you use [reNix](https://github.com/cyprienruffino/reNix), it's built
+in, and writes the proxy's config:
 
 ```nix
 remarkable.rmfakecloud = {
@@ -16,11 +64,10 @@ remarkable.rmfakecloud = {
 };
 ```
 
-This installs the app, with
-[rmfakecloud-proxy](https://github.com/ddvk/rmfakecloud-proxy) and the
-proxy's config. A switch changes nothing else on the tablet.
+A switch changes nothing else on the tablet. For a client certificate
+(mTLS), set `clientCertificate` and `clientKey`: their paths on the tablet.
 
-## Using it
+## Use
 
 Open **rmfakecloud installer** in AppLoad. It shows the cloud in use and
 what is set up. Every button asks for a second tap to confirm.
@@ -63,22 +110,10 @@ Over SSH, as root, the app's backend does the same:
 ~/xovi/exthome/appload/rmfakecloud-installer/backend/rmfakecloud-installer status|on|off|restart
 ```
 
-## Notes
+## More
 
-- rmfakecloud's own installer, and Vellum's package of it, unmount `/etc`
-  (`umount -R /etc`). That also unmounts what's mounted inside it, such as
-  dropbear's SSH host keys and xovi's xochitl drop-in. This app never
-  unmounts anything: it writes through a bind mount of `/`, and through the
-  `/etc` overlay, so its changes take effect at once.
-- The proxy answers the tablet over HTTP/1.1 only. Over HTTP/2, the sync's
-  parallel uploads share one connection, and those left waiting behind a
-  slow upload are aborted by the tablet after 30 seconds without progress.
-- On OS 3.29, rmfakecloud 0.0.34 and earlier can't serve an account with no
-  documents yet ("Invalid generation value '0'"). Upload one document
-  through its web UI first.
-- The proxy can present a client certificate to the server (mTLS), with
-  `remarkable.rmfakecloud.clientCertificate` and `clientKey`: their paths on
-  the tablet.
+[docs/how-it-works.md](docs/how-it-works.md): how it differs from
+rmfakecloud's own installer, and known server issues.
 
 ## Licence
 
