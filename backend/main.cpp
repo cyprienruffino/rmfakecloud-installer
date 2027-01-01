@@ -8,11 +8,17 @@
 #include "appload.h"
 
 #include <array>
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
+#include <fcntl.h>
 #include <limits.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 namespace {
@@ -37,21 +43,61 @@ std::string scriptPath()
     return dir + "/rmfakecloud-installer";
 }
 
-// The command's output (and its exit status)
-std::string run(const std::string &command, int *status)
+// A program's output (stdout and stderr), run with these arguments, without
+// a shell (looked for in PATH without a /); status: its exit status, or -1
+// if it couldn't run or was killed
+std::string run(std::vector<std::string> args, int *status)
 {
-    std::string output;
-    FILE *pipe = popen((command + " 2>&1").c_str(), "r");
-    if (!pipe) {
-        *status = -1;
-        return "can't run " + command;
+    *status = -1;
+    int fds[2];
+    if (pipe2(fds, O_CLOEXEC) != 0) {
+        return std::string("can't run ") + args[0] + ": " + strerror(errno);
     }
+    std::vector<char *> argv;
+    for (auto &arg : args) {
+        argv.push_back(arg.data());
+    }
+    argv.push_back(nullptr);
+
+    const pid_t pid = fork();
+    if (pid == 0) {
+        dup2(fds[1], STDOUT_FILENO);
+        dup2(fds[1], STDERR_FILENO);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+    close(fds[1]);
+    if (pid < 0) {
+        close(fds[0]);
+        return std::string("can't run ") + args[0] + ": " + strerror(errno);
+    }
+    std::string output;
     std::array<char, 4096> buffer {};
-    size_t n;
-    while ((n = fread(buffer.data(), 1, buffer.size(), pipe)) > 0) {
+    ssize_t n;
+    while ((n = read(fds[0], buffer.data(), buffer.size())) != 0) {
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
         output.append(buffer.data(), n);
     }
-    *status = pclose(pipe);
+    close(fds[0]);
+    int wstatus = 0;
+    while (waitpid(pid, &wstatus, 0) < 0) {
+        if (errno != EINTR) {
+            return output;
+        }
+    }
+    if (WIFEXITED(wstatus)) {
+        *status = WEXITSTATUS(wstatus);
+        if (*status == 127 && output.empty()) {
+            output = "can't run " + args[0];
+        }
+    } else if (WIFSIGNALED(wstatus)) {
+        output += "\n" + args[0] + " was killed (signal " + std::to_string(WTERMSIG(wstatus)) + ")";
+    }
     return output;
 }
 
@@ -72,7 +118,7 @@ std::string readFile(const std::string &path)
 void sendStatus(appload::Connection &appload, const std::string &script)
 {
     int status = 0;
-    const std::string output = run(script + " status", &status);
+    const std::string output = run({ script, "status" }, &status);
     if (status == 0) {
         appload.send(MSG_STATE, output);
     } else {
@@ -110,9 +156,11 @@ int main(int argc, char *argv[])
                 break;
             }
             int status = 0;
-            const std::string output = run("mkdir -p " + LOG.substr(0, LOG.rfind('/')) + "; systemd-run --unit=rmfakecloud-installer-switch --collect"
-                                           " -p StandardOutput=truncate:" + LOG + " -p StandardError=inherit "
-                                               + script + " " + message.contents,
+            std::error_code ignored;
+            std::filesystem::create_directories(LOG.substr(0, LOG.rfind('/')), ignored);
+            const std::string output = run({ "systemd-run", "--unit=rmfakecloud-installer-switch", "--collect",
+                                               "-p", "StandardOutput=truncate:" + LOG, "-p", "StandardError=inherit",
+                                               script, message.contents },
                                            &status);
             if (status != 0) {
                 appload.send(MSG_ERROR, output);
@@ -123,7 +171,7 @@ int main(int argc, char *argv[])
         }
         case MSG_RESTART: {
             int status = 0;
-            const std::string output = run(script + " restart", &status);
+            const std::string output = run({ script, "restart" }, &status);
             if (status != 0) {
                 appload.send(MSG_ERROR, output);
             }
