@@ -27,7 +27,7 @@
 
 PATH="@runtimePath@:/usr/sbin:/usr/bin:/sbin:/bin"
 # shellcheck source=/dev/null
-. @lib@
+. "${0%/*}/lib.sh"
 
 APP=/home/root/xovi/exthome/appload/rmfakecloud-installer
 CONFIG=/home/root/.config/rmfakecloud-installer/proxy.yaml

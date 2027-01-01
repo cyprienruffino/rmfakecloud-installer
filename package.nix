@@ -23,17 +23,12 @@ mkAppLoadApp {
   version = "0.1.0";
   inherit src;
 
-  cmakeFlags = [ "-DXOCHITL_HELPERS=${xochitl-helpers}" ];
-
-  postInstall = ''
-    install -Dm755 ${lib.getExe proxy} $out/backend/rmfakecloud-proxy
-    install -Dm644 $src/lib.sh $out/backend/lib.sh
-    { echo '#!${bash}/bin/bash'; cat $src/rmfakecloud-installer.sh; } > $out/backend/rmfakecloud-installer
-    substituteInPlace $out/backend/rmfakecloud-installer \
-      --replace-fail @runtimePath@ ${lib.makeBinPath [ openssl coreutils gnused gnugrep gawk findutils ]} \
-      --replace-fail @lib@ $out/backend/lib.sh
-    chmod 755 $out/backend/rmfakecloud-installer
-  '';
+  cmakeFlags = [
+    "-DXOCHITL_HELPERS=${xochitl-helpers}"
+    "-DSCRIPT_SHELL=${bash}/bin/bash"
+    "-DRUNTIME_PATH=${lib.makeBinPath [ openssl coreutils gnused gnugrep gawk findutils ]}"
+    "-DRMFAKECLOUD_PROXY=${lib.getExe proxy}"
+  ];
 
   passthru = { inherit proxy; };
 }
